@@ -2,7 +2,7 @@
 # Build S4LT AppImage for Linux/Steam Deck distribution
 set -e
 
-VERSION="0.8.8"
+VERSION="0.8.10"
 APP_NAME="S4LT"
 ARCH="x86_64"
 MAX_GLIBC="2.35"  # glibc of the base image in packaging/Dockerfile

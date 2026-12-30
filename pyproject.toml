@@ -1,6 +1,6 @@
 [project]
 name = "s4lt"
-version = "0.8.0"
+version = "0.8.10"
 description = "Sims 4 Linux Toolkit - Manage mods on Linux and Steam Deck"
 readme = "README.md"
 license = {text = "MIT"}
