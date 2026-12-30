@@ -55,7 +55,7 @@ S4LT runs with a system tray icon. When you close the window, it minimizes to th
 
 ## Requirements
 
-- Linux x86_64 (Ubuntu 20.04+, Fedora 35+, Arch, Steam Deck, etc.)
+- Linux x86_64 with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, SteamOS 3.5+)
 - The Sims 4 installed via Steam/EA App/Origin
 
 ---
