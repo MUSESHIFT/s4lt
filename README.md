@@ -115,9 +115,13 @@ pip install -e ".[dev]"
 # Run tests
 pytest tests/
 
-# Build AppImage
+# Build AppImage (needs Docker)
 ./build-appimage.sh
 ```
+
+The AppImage is built in an Ubuntu 22.04 container so that it starts on any
+distribution with glibc 2.35 or newer. The build stops if a bundled file needs
+more than that.
 
 ## Requirements
 

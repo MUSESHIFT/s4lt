@@ -5,6 +5,26 @@ set -e
 VERSION="0.8.8"
 APP_NAME="S4LT"
 ARCH="x86_64"
+MAX_GLIBC="2.35"  # glibc of the base image in packaging/Dockerfile
+
+cd "$(dirname "$(readlink -f "$0")")"
+
+# Build inside the Ubuntu 22.04 container, whatever this machine runs. The
+# bundled libraries come from the build system, and an AppImage built on a
+# newer one crashes at startup on every older one.
+if [ -z "${S4LT_BUILD_CONTAINER:-}" ]; then
+    if ! command -v docker >/dev/null; then
+        echo "ERROR: Docker is required to build the AppImage." >&2
+        exit 1
+    fi
+    docker build -t s4lt-appimage-build packaging
+    exec docker run --rm -v "$PWD:/src" \
+        -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+        s4lt-appimage-build ./build-appimage.sh
+fi
+
+# Hand the build output back to the user who started the build
+trap 'chown -R "${HOST_UID:-0}:${HOST_GID:-0}" build dist AppDir .venv-appimage s4lt.egg-info appimagetool-x86_64.AppImage 2>/dev/null || true' EXIT
 
 echo "Building S4LT v${VERSION} AppImage..."
 
@@ -12,13 +32,13 @@ echo "Building S4LT v${VERSION} AppImage..."
 rm -rf build dist AppDir
 
 # Create virtual environment if not exists
-if [ ! -d ".venv" ]; then
+if [ ! -d ".venv-appimage" ]; then
     echo "Creating virtual environment..."
-    python3 -m venv .venv
+    "${PYTHON:-python3}" -m venv .venv-appimage
 fi
 
 # Activate and install dependencies
-source .venv/bin/activate
+source .venv-appimage/bin/activate
 pip install --upgrade pip
 pip install -e ".[dev]"
 
@@ -40,6 +60,11 @@ mkdir -p AppDir/usr/share/icons/hicolor/32x32/apps
 
 # Copy built application
 cp -r dist/s4lt/* AppDir/usr/bin/
+
+# Use the system's C++ runtime. The host's graphics drivers load it too, and on
+# newer distributions they need a newer one than the build container has. With
+# the bundled copy in the way, the app exits with "Could not initialize GLX".
+rm -f AppDir/usr/bin/_internal/libstdc++.so.6 AppDir/usr/bin/_internal/libgcc_s.so.1
 
 # Copy icons
 cp assets/s4lt-icon.png AppDir/usr/share/icons/hicolor/256x256/apps/s4lt.png
@@ -77,6 +102,9 @@ exec "${HERE}/usr/bin/s4lt" "$@"
 EOF
 chmod +x AppDir/AppRun
 
+# Refuse to package anything that would not start on the oldest supported system
+packaging/check-glibc.sh AppDir "$MAX_GLIBC"
+
 # Download appimagetool if not present
 if [ ! -f "appimagetool-x86_64.AppImage" ]; then
     echo "Downloading appimagetool..."
@@ -86,7 +114,8 @@ fi
 
 # Build AppImage
 echo "Building AppImage..."
-ARCH=$ARCH ./appimagetool-x86_64.AppImage AppDir "dist/${APP_NAME}-${VERSION}-${ARCH}.AppImage"
+# Containers have no FUSE, so appimagetool has to extract itself to run
+ARCH=$ARCH ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir "dist/${APP_NAME}-${VERSION}-${ARCH}.AppImage"
 
 echo ""
 echo "Build complete!"

@@ -38,7 +38,8 @@ dependencies = [
 
     # Qt bindings for pywebview (PyQt5 for Steam Deck compatibility)
     "qtpy",
-    "PyQt5",
+    # 5.15.13 segfaults when a WebEngine view is created
+    "PyQt5==5.15.11",
     "PyQtWebEngine",
 ]
 

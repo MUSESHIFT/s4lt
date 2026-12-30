@@ -1,5 +1,6 @@
 # Virtual environment
 .venv/
+.venv-appimage/
 venv/
 env/
 

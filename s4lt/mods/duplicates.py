@@ -2,6 +2,7 @@
 
 import sqlite3
 from dataclasses import dataclass, field
+from itertools import groupby
 
 
 @dataclass
@@ -61,24 +62,25 @@ def find_duplicates(conn: sqlite3.Connection) -> list[DuplicateGroup]:
 
     # Tier 2: Content duplicates (same TGI fingerprint)
     # Skip mods already in exact duplicate groups
+    # The ordering is done here rather than inside GROUP_CONCAT, which only
+    # accepts ORDER BY from SQLite 3.44 (Ubuntu 22.04 has 3.37)
     cursor = conn.execute("""
-        SELECT m.id, m.path, m.size,
-            GROUP_CONCAT(r.type_id || '-' || r.group_id || '-' || r.instance_id ORDER BY r.type_id, r.group_id, r.instance_id) as fingerprint
+        SELECT m.id, m.path, m.size, r.type_id, r.group_id, r.instance_id
         FROM mods m
         JOIN resources r ON m.id = r.mod_id
         WHERE m.broken = 0
-        GROUP BY m.id
+        ORDER BY m.id, r.type_id, r.group_id, r.instance_id
     """)
 
     # Group by fingerprint
-    fingerprint_groups: dict[str, list[dict]] = {}
-    for row in cursor.fetchall():
-        mod_id, path, size, fingerprint = row
+    fingerprint_groups: dict[tuple, list[dict]] = {}
+    for (mod_id, path, size), rows in groupby(cursor, key=lambda row: tuple(row)[:3]):
         if mod_id in exact_duplicate_mod_ids:
             continue
-        if fingerprint not in fingerprint_groups:
-            fingerprint_groups[fingerprint] = []
-        fingerprint_groups[fingerprint].append({"id": mod_id, "path": path, "size": size})
+        fingerprint = tuple(tuple(row)[3:] for row in rows)
+        fingerprint_groups.setdefault(fingerprint, []).append(
+            {"id": mod_id, "path": path, "size": size}
+        )
 
     for fingerprint, mod_list in fingerprint_groups.items():
         if len(mod_list) > 1:
